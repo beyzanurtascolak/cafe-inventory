@@ -3,10 +3,12 @@ import qrcode
 from PIL import Image, ImageDraw, ImageFont
 from products import products
 
+URL = "https://cafe-inventory-beyzanur-oyku.streamlit.app/Scan?sku="
+
 os.makedirs("qr_labels", exist_ok=True)
 
 for p in products:
-    qr = qrcode.make(p["sku"], box_size=10, border=2).convert("RGB")
+    qr = qrcode.make(URL + p["sku"], box_size=10, border=2).convert("RGB")
     label = Image.new("RGB", (qr.width, qr.height + 70), "white")
     label.paste(qr, (0, 0))
     draw = ImageDraw.Draw(label)

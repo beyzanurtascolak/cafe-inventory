@@ -22,6 +22,7 @@ while True:
         code, points, _ = detector.detectAndDecode(frame)
     except cv2.error:
         continue  # OpenCV bu kareyi okuyamadi, sonrakine gec
+    code = code.split("sku=")[-1]
 
     # ayni QR'i 3 saniye icinde tekrar sayma
     if code in by_sku and (code != last_code or time.time() - last_time > 3):
