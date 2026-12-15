@@ -9,6 +9,37 @@ st.set_page_config(page_title="Scan QR", page_icon="📷")
 st.title("📷 Scan a QR code")
 
 by_sku = {p["sku"]: p for p in products}
+
+
+def process(code, mode):
+    code = code.split("sku=")[-1]          # QR icinde link varsa sadece urun adini al
+    if code not in by_sku:
+        st.session_state.result = ("error", "No QR code found. Try again a bit closer.")
+        return
+    p = by_sku[code]
+    stock = get_stock(code)
+    if mode == "OUT" and stock < p["pack"]:
+        st.session_state.result = ("error", f'{p["name"]}: not enough stock!')
+        return
+    new_stock = stock + p["pack"] if mode == "IN" else stock - p["pack"]
+    update_stock(code, new_stock, mode, p["pack"])
+    rop = reorder_point(p)
+    text = f'{p["name"]} {mode}: stock = {new_stock} {p["unit"]}'
+    if new_stock <= rop:
+        text += f"  (ROP {rop} - REORDER!)"
+    if mode == "OUT" and new_stock <= rop < stock:
+        send_kanban_email(p, new_stock, rop)
+        text += "  e-Kanban e-mail sent ✉️"
+    st.session_state.result = ("success", text)
+
+
+# 1) Telefon kamerasiyla okutulan link: .../Scan?sku=milk  -> otomatik OUT
+link_sku = st.query_params.get("sku")
+if link_sku:
+    st.query_params.clear()                # sayfa yenilenirse ikinci kez dusmesin
+    process(link_sku, "OUT")
+
+# 2) Sayfa icinden fotograf cekerek okutma (OUT veya IN)
 mode = st.radio("Movement", ["OUT", "IN"], horizontal=True)
 photo = st.camera_input("Point the camera at the QR label and take a photo")
 
@@ -19,25 +50,7 @@ if photo is not None and st.session_state.get("last_photo") != photo.file_id:
         code, _, _ = cv2.QRCodeDetector().detectAndDecode(img)
     except cv2.error:
         code = ""
-
-    if code not in by_sku:
-        st.session_state.result = ("error", "No QR code found. Try again a bit closer.")
-    else:
-        p = by_sku[code]
-        stock = get_stock(code)
-        if mode == "OUT" and stock < p["pack"]:
-            st.session_state.result = ("error", f'{p["name"]}: not enough stock!')
-        else:
-            new_stock = stock + p["pack"] if mode == "IN" else stock - p["pack"]
-            update_stock(code, new_stock, mode, p["pack"])
-            rop = reorder_point(p)
-            text = f'{p["name"]} {mode}: stock = {new_stock} {p["unit"]}'
-            if new_stock <= rop:
-                text += f"  (ROP {rop} - REORDER!)"
-            if mode == "OUT" and new_stock <= rop < stock:
-                send_kanban_email(p, new_stock, rop)
-                text += "  e-Kanban e-mail sent ✉️"
-            st.session_state.result = ("success", text)
+    process(code, mode)
 
 if "result" in st.session_state:
     kind, text = st.session_state.result
