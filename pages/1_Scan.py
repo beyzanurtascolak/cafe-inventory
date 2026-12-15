@@ -33,11 +33,29 @@ def process(code, mode):
     st.session_state.result = ("success", text)
 
 
-# 1) Telefon kamerasiyla okutulan link: .../Scan?sku=milk  -> otomatik OUT
+# 1) Telefon kamerasiyla okutulan link: .../Scan?sku=milk  -> once sor: OUT mu IN mi?
 link_sku = st.query_params.get("sku")
 if link_sku:
-    st.query_params.clear()                # sayfa yenilenirse ikinci kez dusmesin
-    process(link_sku, "OUT")
+    st.query_params.clear()                # sayfa yenilenirse ikinci kez sormasin
+    st.session_state.pending = link_sku.split("sku=")[-1]
+
+if st.session_state.get("pending") in by_sku:
+    p = by_sku[st.session_state.pending]
+    stock = get_stock(p["sku"])
+    st.info(f'**{p["name"]}**: current stock = {stock} {p["unit"]} (1 pack = {p["pack"]}). What do you want to do?')
+    col1, col2, col3 = st.columns(3)
+    if col1.button(f'➖ Deduct (OUT): {stock} → {stock - p["pack"]}'):
+        del st.session_state.pending
+        process(p["sku"], "OUT")
+        st.rerun()
+    if col2.button(f'➕ Add (IN): {stock} → {stock + p["pack"]}'):
+        del st.session_state.pending
+        process(p["sku"], "IN")
+        st.rerun()
+    if col3.button("❌ Cancel"):
+        del st.session_state.pending
+        st.session_state.result = ("error", "Cancelled. Stock not changed.")
+        st.rerun()
 
 # 2) Sayfa icinden fotograf cekerek okutma (OUT veya IN)
 mode = st.radio("Movement", ["OUT", "IN"], horizontal=True)
